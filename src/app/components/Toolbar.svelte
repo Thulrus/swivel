@@ -1,22 +1,37 @@
 <script lang="ts">
   import { app } from "../state.svelte";
+  import { createDesign } from "../../core/design";
   import { testPattern } from "../../core/testPattern";
 
+  let fileInput: HTMLInputElement;
+
   function addTestPattern() {
-    const polylines = testPattern(25, 10, 10);
-    app.paths = polylines.map((pl, i) => ({ ...pl, id: `test-${i}`, enabled: true, color: "#ff6b9a" }));
+    const paths = testPattern(25, 0, 0).map((pl, i) => ({ ...pl, id: `t${i}`, enabled: true, color: "#ff6b9a" }));
+    app.addDesign(createDesign("Test pattern", paths, { x: 10, y: 10 }));
     app.note("Added test pattern");
+  }
+
+  async function onFiles(files: FileList | null) {
+    for (const f of Array.from(files ?? [])) app.importSvgText(f.name, await f.text());
+    fileInput.value = "";
+  }
+
+  function mirrorActive() {
+    const d = app.activeDesign;
+    if (!d) return app.note("Select a design first (click one of its paths)", "warn");
+    app.updateDesign(d.id, { mirror: !d.mirror });
+    app.note(`${d.name}: mirror ${d.mirror ? "off" : "on"}`);
   }
 
   // Planned tools. `ready: false` renders them disabled with a "coming soon" tooltip.
   const tools = [
+    { icon: "⇪", label: "Import SVG", ready: true, run: () => fileInput.click() },
     { icon: "⬚", label: "Test pattern", ready: true, run: addTestPattern },
-    { icon: "⇪", label: "Import SVG", ready: false, run: () => {} },
+    { icon: "⇋", label: "Mirror selected design (HTV)", ready: true, run: mirrorActive },
     { icon: "T", label: "Text", ready: false, run: () => {} },
     { icon: "◯", label: "Shapes", ready: false, run: () => {} },
     { icon: "▦", label: "Weed border", ready: false, run: () => {} },
     { icon: "┅", label: "Tabs", ready: false, run: () => {} },
-    { icon: "⇋", label: "Mirror (HTV)", ready: false, run: () => {} },
     { icon: "⧉", label: "Nest / fill", ready: false, run: () => {} },
   ];
 </script>
@@ -27,6 +42,7 @@
       <span>{t.icon}</span>
     </button>
   {/each}
+  <input bind:this={fileInput} type="file" accept=".svg,image/svg+xml" multiple hidden onchange={(e) => onFiles(e.currentTarget.files)} />
 </nav>
 
 <style>

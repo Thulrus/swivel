@@ -5,7 +5,8 @@
 Open the page in Chrome, plug in your cutter, drop in an SVG, and cut. Swivel talks to the machine
 directly over WebUSB. It's named after the swivel blade that does the actual work.
 
-> **Status: pre-alpha.** The hardware layer and a test page work. The editor is a skeleton.
+> **Status: pre-alpha.** Cutting works end to end on a Portrait 2: import an SVG, choose paths, place it, cut.
+> Material presets, path ordering, weeding and tabs are next.
 > Not affiliated with Silhouette America or Graphtec.
 
 ## Try it
@@ -78,13 +79,15 @@ so what you see is exactly what gets cut.
 - [x] WebUSB transport, GP-GL encoder, job planner (classic family), simulator
 - [x] Hardware test page
 - [x] Verify on a Portrait 2: trace → cut (AutoBlade depth works; orientation matches preview)
-- [ ] SVG import (units, transforms, curves → polylines) and drag/scale/rotate on the mat
-- [ ] Select paths to cut (click, box, by color or layer)
+- [x] SVG import (units incl. Illustrator's 72 px/in, transforms, `<use>`, CSS classes, layers, curves → polylines)
+- [x] Place designs on the mat: drag, nudge, size, scale, rotate 90°, mirror, center
+- [x] Select paths to cut (click, box, by color or layer)
 - [ ] Material presets
 - [ ] Path ordering (inside-first, nearest neighbour), overcut
 - [ ] Weed border and weed lines, tabs/bridges
 - [ ] Text (opentype.js) and basic shapes
-- [ ] HTV mirror, nesting / fill the mat
+- [x] HTV mirror
+- [ ] Nesting / fill the mat
 - [ ] Undo/redo, saved projects, offline PWA
 - [ ] Cameo 3/4/5 and Portrait 3/4 command families
 - [ ] Web Bluetooth, print & cut (registration marks)

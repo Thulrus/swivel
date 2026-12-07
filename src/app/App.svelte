@@ -4,6 +4,20 @@
   import MatView from "./components/MatView.svelte";
   import SettingsPanel from "./components/SettingsPanel.svelte";
   import StatusBar from "./components/StatusBar.svelte";
+  import DesignsPanel from "./components/DesignsPanel.svelte";
+  import PathsPanel from "./components/PathsPanel.svelte";
+  import Toasts from "./components/Toasts.svelte";
+  import { app } from "./state.svelte";
+
+  let dragOver = $state(false);
+
+  async function onDrop(e: DragEvent) {
+    e.preventDefault();
+    dragOver = false;
+    const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml");
+    if (!files.length) return app.note("Only SVG files can be imported", "warn");
+    for (const f of files) app.importSvgText(f.name, await f.text());
+  }
 </script>
 
 <div class="shell">
@@ -15,13 +29,24 @@
     </div>
   </header>
   <Toolbar />
-  <main>
+  <main
+    class:drag-over={dragOver}
+    ondragover={(e) => {
+      e.preventDefault();
+      dragOver = true;
+    }}
+    ondragleave={() => (dragOver = false)}
+    ondrop={onDrop}
+  >
     <MatView />
   </main>
-  <aside>
+  <aside class="side">
+    <DesignsPanel />
+    <PathsPanel />
     <SettingsPanel />
   </aside>
   <StatusBar />
+  <Toasts />
 </div>
 
 <style>
@@ -53,6 +78,7 @@
   .right { display: flex; gap: 14px; align-items: center; }
   .link { font-size: 13px; }
   main { grid-area: main; overflow: hidden; position: relative; }
+  main.drag-over { outline: 2px dashed var(--accent); outline-offset: -8px; }
   aside { grid-area: aside; background: var(--panel); border-left: 1px solid var(--line); overflow: auto; }
   :global(#app) { height: 100vh; }
 </style>

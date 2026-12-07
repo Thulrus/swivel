@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Swivel sample: two layers, two colors, curves, arcs, a transform. CC0. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="120mm" height="80mm" viewBox="0 0 120 80">
+  <g inkscape:groupmode="layer" inkscape:label="Shapes" fill="none" stroke="#ff4f8b" stroke-width="0.5">
+    <!-- heart: cubic Béziers -->
+    <path d="M30 62 C10 48 6 34 14 26 C20 20 28 22 30 28 C32 22 40 20 46 26 C54 34 50 48 30 62 Z"/>
+    <!-- star, rotated about its centre -->
+    <polygon transform="rotate(15 80 40)" points="80,18 85.9,32 101,32.6 89.2,42 93.2,56.6 80,48.4 66.8,56.6 70.8,42 59,32.6 74.1,32"/>
+    <!-- small dot: arcs -->
+    <circle cx="30" cy="38" r="4"/>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="Weed border" fill="none" stroke="#4f9dff" stroke-width="0.5">
+    <rect x="4" y="8" width="112" height="64" rx="6"/>
+  </g>
+</svg>

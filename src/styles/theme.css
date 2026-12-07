@@ -50,3 +50,14 @@ input, select, textarea {
   padding: 5px 8px;
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* ---------- side panels (shared by app panel components) ---------- */
+.side { padding: 0 16px; }
+.side section { border-bottom: 1px solid var(--line); padding: 14px 0 12px; }
+.side h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin: 0 0 8px; }
+.side label { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; gap: 8px; }
+.side label input[type="number"] { width: 100px; }
+.side select { width: 130px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.mono { font-family: var(--mono); }

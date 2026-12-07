@@ -39,3 +39,49 @@ export function applyToPolylines(m: Matrix, paths: readonly Polyline[]): Polylin
 export function mirrorX(axisX: number): Matrix {
   return [-1, 0, 0, 1, 2 * axisX, 0];
 }
+
+export function skewX(deg: number): Matrix {
+  return [1, 0, Math.tan((deg * Math.PI) / 180), 1, 0, 0];
+}
+export function skewY(deg: number): Matrix {
+  return [1, Math.tan((deg * Math.PI) / 180), 0, 1, 0, 0];
+}
+
+/** Parse an SVG transform attribute, e.g. "translate(10 5) rotate(45 0 0) scale(2)". */
+export function parseTransform(attr: string | null): Matrix {
+  if (!attr) return IDENTITY;
+  let m = IDENTITY;
+  for (const [, fn, argStr] of attr.matchAll(/(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g)) {
+    const a = argStr!
+      .trim()
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map(Number);
+    let t: Matrix = IDENTITY;
+    switch (fn) {
+      case "matrix":
+        if (a.length === 6) t = a as unknown as Matrix;
+        break;
+      case "translate":
+        t = translate(a[0] ?? 0, a[1] ?? 0);
+        break;
+      case "scale":
+        t = scale(a[0] ?? 1, a[1] ?? a[0] ?? 1);
+        break;
+      case "rotate":
+        t =
+          a.length >= 3
+            ? multiply(multiply(translate(a[1]!, a[2]!), rotate(a[0]!)), translate(-a[1]!, -a[2]!))
+            : rotate(a[0] ?? 0);
+        break;
+      case "skewX":
+        t = skewX(a[0] ?? 0);
+        break;
+      case "skewY":
+        t = skewY(a[0] ?? 0);
+        break;
+    }
+    m = multiply(m, t);
+  }
+  return m;
+}
