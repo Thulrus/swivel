@@ -1,35 +1,77 @@
 # Swivel
 
-**Modern cutting software for Silhouette vinyl cutters. It runs in your browser, with nothing to install.**
+**Free, open-source cutting software for Silhouette vinyl cutters that runs in your browser.**
 
-Open the page in Chrome, plug in your cutter, drop in an SVG, and cut. Swivel talks to the machine
-directly over WebUSB. It's named after the swivel blade that does the actual work.
+Plug your Silhouette Portrait or Cameo into your computer, open the web page in Chrome, drop in an
+SVG and cut. There's nothing to install, no account, and no cloud: Swivel talks to the cutter
+directly over USB from the browser (WebUSB). It works on Linux, Windows, macOS and ChromeOS.
 
-> **Status: pre-alpha.** Cutting works end to end on a Portrait 2: import an SVG, choose paths, place it, cut.
-> Includes cut ordering, overcut, tabs, weed border, material presets and test cuts.
-> Not affiliated with Silhouette America or Graphtec.
+### ▶ [Open Swivel](https://thulrus.github.io/swivel/)
 
-## Try it
+![The Swivel editor: a heart and star design placed on the cutting mat, with the toolpath preview and cut settings](docs/images/screenshot.png)
 
-- **App:** https://thulrus.github.io/swivel/
-- **Hardware test page:** https://thulrus.github.io/swivel/spike/
+> **Status: pre-alpha.** Cutting works end to end on a Portrait 2 (paper and adhesive vinyl verified).
+> Other models need testers, see [Supported machines](#supported-machines).
+> Swivel is an independent project, not affiliated with Silhouette America or Graphtec.
 
-The test page connects to your cutter, reads its status and firmware, traces a test pattern with
-the blade *up*, and then draws or cuts it. If something fails, it tells you how to fix it on your OS.
+## Why
 
-Requires Chrome, Edge, Brave or another Chromium browser (WebUSB). Linux and Windows need a one-time
-setup step; see [docs/HARDWARE.md](docs/HARDWARE.md).
+Silhouette Studio doesn't run on Linux, and on other systems it's a large install for what is often
+"cut this SVG". Swivel is a small, focused alternative: it imports designs you made in Inkscape,
+Illustrator, Affinity or anything else that saves SVG, and cuts them.
+
+## Features
+
+- **SVG import**: mm/in/px units (including Illustrator's 72 px/in), transforms, `<use>`, CSS classes, layers, curves and arcs
+- **Place designs on the mat**: drag, nudge, set size or scale, rotate 90°, mirror (for heat-transfer vinyl), center
+- **Choose what to cut**: click paths, box-select, or toggle by color or layer
+- **Cut quality**: optimized order (inner shapes before outer, nearest-neighbour), overcut to close corners, tabs to keep parts attached
+- **Weeding**: automatic weed border around the design
+- **Material presets**: adhesive vinyl, HTV, sticker paper, cardstock, copy paper, plus your own; one-click test cut
+- **What you see is what's cut**: the preview is drawn by decoding the exact command bytes sent to the machine
+- **Simulator**: try everything without a cutter
+
+## Quick start
+
+1. **Use a Chromium browser**: Chrome, Edge, Brave or Opera. Firefox and Safari don't support WebUSB.
+2. **One-time setup on Linux or Windows** so the browser can open the cutter
+   (Linux: a udev rule; Windows: switch the driver to WinUSB with Zadig). macOS and ChromeOS usually
+   need nothing. Step-by-step instructions: [docs/HARDWARE.md](docs/HARDWARE.md).
+3. Open **[the app](https://thulrus.github.io/swivel/)**, turn the cutter on and click **Connect**.
+4. Load the mat or media with the cutter's load button.
+5. Drag an SVG onto the mat (or click *Load a sample design*), choose a material preset, and
+   do a **Test** cut first.
+6. Leave the mode on **Trace** to run the path with the blade up and check placement, then switch the
+   mode to **Cut** and press the button again.
+
+If connecting fails, the **[hardware test page](https://thulrus.github.io/swivel/spike/)** walks
+through each step (browser check, connect, status, firmware, test pattern) and shows the fix for your OS.
+
+## How it works
+
+```
+SVG file ──► parse to polylines ──► place on mat ──► pick paths ──► weed border, order, tabs, overcut
+                                                                              │
+cutter ◄── WebUSB (USB bulk transfer) ◄── GP-GL commands, blade offset ◄──────┘
+```
+
+Silhouette cutters speak **GP-GL**, a plotter command language from Graphtec. Swivel converts your
+design into those commands in the browser and streams them to the cutter over the
+[WebUSB API](https://developer.mozilla.org/docs/Web/API/WebUSB_API), the same way a desktop driver
+would. Nothing is uploaded anywhere. Your settings are saved in the browser's local storage.
+Protocol notes are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## Supported machines
 
 | Model | Status |
 |---|---|
-| Silhouette Portrait 2 | ✅ verified (Linux, Chrome): trace + cut with AutoBlade, scale checked with calipers (25.0 mm) |
+| Silhouette Portrait 2 | ✅ verified (Linux, Chrome): paper and adhesive vinyl cut with AutoBlade, scale checked with calipers (25.0 mm) |
 | Portrait, Cameo, Cameo 2 | should work (same command set), untested |
 | Portrait 3/4, Cameo 3/4/5 | detected; job commands not implemented yet |
 
-Have one of these? Please run the test page and
-[file a test report](.github/ISSUE_TEMPLATE/machine-test-report.md).
+Have one of these? Please run the [hardware test page](https://thulrus.github.io/swivel/spike/) and
+[file a test report](https://github.com/Thulrus/swivel/issues/new?template=machine-test-report.md).
+It's the most useful contribution right now.
 
 ## Development
 

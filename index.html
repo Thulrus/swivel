@@ -3,12 +3,85 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Swivel: modern cutting software for Silhouette vinyl cutters, right in your browser." />
-    <title>Swivel</title>
+    <title>Swivel: free browser-based cutting software for Silhouette vinyl cutters</title>
+    <meta
+      name="description"
+      content="Cut vinyl from your browser. Swivel is free, open-source software for Silhouette Portrait and Cameo cutters: import an SVG, place it on the mat and cut over USB. Nothing to install, works on Linux, Windows, macOS and ChromeOS."
+    />
+    <link rel="canonical" href="https://thulrus.github.io/swivel/" />
+    <meta name="theme-color" content="#0f1115" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <style>html, body { background: #0f1115; color: #e8ebf2; } #app a { color: #7c9cff; }</style>
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+
+    <!-- Open Graph / social sharing (absolute URLs: scrapers don't resolve relative ones) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Swivel" />
+    <meta property="og:url" content="https://thulrus.github.io/swivel/" />
+    <meta property="og:title" content="Swivel: cut vinyl from your browser" />
+    <meta
+      property="og:description"
+      content="Free, open-source cutting software for Silhouette cutters. Plug in over USB, drop in an SVG, cut. No install."
+    />
+    <meta property="og:image" content="https://thulrus.github.io/swivel/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Swivel editor: a heart and star design on a cutting mat, with cut settings in the sidebar" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Swivel: cut vinyl from your browser" />
+    <meta
+      name="twitter:description"
+      content="Free, open-source cutting software for Silhouette cutters. Plug in over USB, drop in an SVG, cut. No install."
+    />
+    <meta name="twitter:image" content="https://thulrus.github.io/swivel/og.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Swivel",
+        "url": "https://thulrus.github.io/swivel/",
+        "description": "Free, open-source, browser-based cutting software for Silhouette vinyl cutters (Portrait, Cameo). Import SVGs and cut over WebUSB with nothing to install.",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Linux, Windows, macOS, ChromeOS",
+        "browserRequirements": "Requires a Chromium-based browser with WebUSB (Chrome, Edge, Brave, Opera)",
+        "image": "https://thulrus.github.io/swivel/og.png",
+        "screenshot": "https://thulrus.github.io/swivel/og.png",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "codeRepository": "https://github.com/Thulrus/swivel"
+      }
+    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Shown until the app loads (and to crawlers / no-JS visitors); main.ts clears it before mounting. -->
+      <main style="max-width: 720px; margin: 48px auto; padding: 0 20px; font-family: system-ui, sans-serif; line-height: 1.55; color: #e8ebf2">
+        <h1>Swivel: cut vinyl from your browser</h1>
+        <p>
+          Swivel is free, open-source cutting software for <strong>Silhouette vinyl cutters</strong>, an alternative
+          to Silhouette Studio that runs entirely in your web browser. Plug your Portrait or Cameo in over USB, drop in
+          an SVG, place it on the mat and cut. There's nothing to install and no account.
+        </p>
+        <h2>Features</h2>
+        <ul>
+          <li>SVG import from Inkscape, Illustrator, Affinity and others, with layers, colors, curves and transforms</li>
+          <li>Place designs on the mat: move, size, rotate, mirror (for HTV / iron-on vinyl)</li>
+          <li>Choose which paths to cut by clicking, box-selecting, or by color or layer</li>
+          <li>Optimized cut order (inside shapes first), overcut, weed border and tabs</li>
+          <li>Material presets for adhesive vinyl, HTV, cardstock and more, plus one-click test cuts</li>
+          <li>A live toolpath preview built from the exact commands sent to the cutter</li>
+        </ul>
+        <h2>Requirements</h2>
+        <p>
+          A Chromium-based browser with WebUSB (Chrome, Edge, Brave or Opera) on Linux, Windows, macOS or ChromeOS.
+          Verified on the Silhouette Portrait 2; other Portrait and Cameo models are in testing.
+        </p>
+        <p><a href="./spike/">Hardware test page</a> · <a href="https://github.com/Thulrus/swivel">Source code on GitHub</a> (MIT)</p>
+        <noscript><p><strong>Swivel needs JavaScript enabled to run.</strong></p></noscript>
+      </main>
+    </div>
     <script type="module" src="./src/app/main.ts"></script>
   </body>
 </html>
