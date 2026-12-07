@@ -1,0 +1,15 @@
+# Swivel: let Chromium browsers (WebUSB) talk to Silhouette / Graphtec cutters.
+#
+# Install:
+#   sudo cp 70-swivel.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   (then unplug and replug the cutter)
+#
+# The file name must sort before 73-seat-late.rules for TAG+="uaccess" to apply.
+
+# 1) Give the logged-in desktop user access to the cutter's USB device node.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0b4d", MODE="0660", TAG+="uaccess"
+
+# 2) The cutter is a USB printer, so the kernel's usblp driver grabs it.
+#    Release it so the browser can claim the interface.
+ACTION=="bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", DRIVER=="usblp", ATTRS{idVendor}=="0b4d", RUN+="/bin/sh -c 'echo -n %k > /sys/bus/usb/drivers/usblp/unbind'"

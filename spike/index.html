@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Swivel · Hardware test</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand"><img class="logo" src="../favicon.svg" alt="" /> Swivel <span class="sub">hardware test</span></div>
+      <a href="../">← back to app</a>
+    </header>
+
+    <main>
+      <p class="intro">
+        This page checks that your browser can talk to your cutter, step by step. Work top to bottom.
+        Nothing moves until you press a button that says it will. If anything fails, the
+        <a href="#help">troubleshooting</a> section opens with the fix for your system.
+      </p>
+
+      <section class="card" id="env">
+        <h2><span class="step">1</span> Browser check</h2>
+        <ul id="env-list" class="checks"></ul>
+      </section>
+
+      <section class="card" id="conn">
+        <h2><span class="step">2</span> Connect</h2>
+        <div class="row">
+          <button id="btn-connect" class="primary">Connect cutter…</button>
+          <button id="btn-sim">Use simulator</button>
+          <button id="btn-disconnect" disabled>Disconnect</button>
+        </div>
+        <dl id="device-info" class="info"></dl>
+      </section>
+
+      <section class="card" id="diag">
+        <h2><span class="step">3</span> Talk to it <span class="muted">(no movement)</span></h2>
+        <div class="row">
+          <button id="btn-status" disabled>Read status</button>
+          <button id="btn-fw" disabled>Read firmware version</button>
+          <button id="btn-init" disabled>Initialize</button>
+        </div>
+        <p class="hint">
+          Expected: status <b>ready</b> with media loaded, or <b>unloaded</b> without. Firmware shows a version string.
+        </p>
+      </section>
+
+      <section class="card" id="job">
+        <h2><span class="step">4</span> Test pattern</h2>
+        <div class="job-grid">
+          <form id="job-form" class="settings" onsubmit="return false">
+            <fieldset>
+              <legend>Mode</legend>
+              <label class="radio"><input type="radio" name="mode" value="move-only" checked />
+                <span><b>Move only</b>: the carriage traces the pattern with the tool <i>up</i>. Nothing touches the media. Do this first.</span></label>
+              <label class="radio"><input type="radio" name="mode" value="pen" />
+                <span><b>Pen</b>: draws with a sketch pen in the holder. No blade offset.</span></label>
+              <label class="radio"><input type="radio" name="mode" value="cut" />
+                <span><b>Cut</b>: a real cut with the blade.</span></label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Pattern</legend>
+              <label>Size (mm) <input name="size" type="number" min="5" max="150" step="1" value="25" /></label>
+              <label>From left (mm) <input name="ox" type="number" min="0" step="1" value="10" /></label>
+              <label>From top (mm) <input name="oy" type="number" min="0" step="1" value="10" /></label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Machine settings</legend>
+              <label>Speed <input name="speed" type="number" min="1" max="10" step="1" value="3" /></label>
+              <label>Force <input name="pressure" type="number" min="1" max="33" step="1" value="10" /></label>
+              <label>Passes <input name="passes" type="number" min="1" max="5" step="1" value="1" /></label>
+              <label>Blade offset (mm) <input name="offset" type="number" min="0" max="2.3" step="0.05" value="0.9" /></label>
+              <label class="check"><input name="useDepth" type="checkbox" /> Set AutoBlade depth</label>
+              <label>Depth (0–10) <input name="depth" type="number" min="0" max="10" step="1" value="1" /></label>
+              <label>Media code <input name="media" type="number" min="100" max="300" step="1" value="300" /></label>
+              <label>Area width (mm) <input name="areaW" type="number" min="50" step="1" value="203" /></label>
+              <label>Area length (mm) <input name="areaH" type="number" min="50" step="1" value="305" /></label>
+              <label>When done
+                <select name="end">
+                  <option value="home">Return home</option>
+                  <option value="below">Feed past the job</option>
+                </select>
+              </label>
+            </fieldset>
+          </form>
+
+          <div class="preview-col">
+            <div class="preview-wrap">
+              <svg id="preview" xmlns="http://www.w3.org/2000/svg"></svg>
+            </div>
+            <div class="legend">
+              <span><i class="sw cut"></i> tool down</span>
+              <span><i class="sw travel"></i> travel</span>
+              <span id="stats" class="muted"></span>
+            </div>
+            <div id="job-warnings" class="warnings"></div>
+            <div class="row">
+              <button id="btn-run" class="primary" disabled>Send to cutter</button>
+              <button id="btn-stop" class="danger" disabled>Stop sending</button>
+              <progress id="progress" max="1" value="0"></progress>
+            </div>
+            <p class="hint">
+              Load a mat or a sheet with the cutter's load button first. <b>Stop sending</b> stops new commands;
+              moves already buffered in the cutter still finish. The cutter's own pause button is the hardware stop.
+            </p>
+            <details>
+              <summary>Exact commands that will be sent (<span id="cmd-count">0</span>)</summary>
+              <pre id="commands" class="mono small"></pre>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <details>
+          <summary><h2 class="inline"><span class="step">5</span> Raw console <span class="muted">(advanced)</span></h2></summary>
+          <p class="hint">
+            Send GP-GL commands directly. One command per line; ETX (0x03) is appended for you. Lines starting with
+            <code>ESC</code> send an escape byte, for example <code>ESC 05</code> for a status query. Careful: move and draw commands really move.
+          </p>
+          <textarea id="raw" class="mono" rows="4" placeholder="FG"></textarea>
+          <div class="row">
+            <button id="btn-raw-send" disabled>Send</button>
+            <button id="btn-raw-query" disabled>Send &amp; wait for reply</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="card" id="help">
+        <details id="help-details">
+          <summary><h2 class="inline">Troubleshooting</h2></summary>
+
+          <h3>All systems</h3>
+          <ul>
+            <li>Use a Chromium browser (Chrome, Edge, Brave, Opera). Firefox and Safari don't support WebUSB.</li>
+            <li>Close Silhouette Studio, Inkscape, and any other program that may be holding the cutter.</li>
+            <li>Turn the cutter on <i>before</i> clicking Connect. If it still isn't listed, unplug it and plug it back in.</li>
+          </ul>
+
+          <h3>Linux</h3>
+          <p>Two one-time fixes. Your user needs permission to open the device, and the kernel's <code>usblp</code> printer
+            driver must let go of it. Install the udev rule from the repo:</p>
+          <pre class="mono small">sudo cp udev/70-swivel.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+# then unplug the cutter and plug it back in</pre>
+          <p>The rule contains:</p>
+          <pre class="mono small" id="udev-rule"></pre>
+          <p>Quick test without installing anything (lasts until reboot or replug):</p>
+          <pre class="mono small">sudo rmmod usblp
+sudo chmod a+rw /dev/bus/usb/$(lsusb -d 0b4d: | awk '{print $2"/"substr($4,1,3)}')</pre>
+
+          <h3>Windows</h3>
+          <p>Windows attaches its printer driver, which WebUSB can't use. Swap it for WinUSB once:</p>
+          <ol>
+            <li>Download <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> and run it.</li>
+            <li>Options → <i>List All Devices</i>, then pick your Silhouette from the dropdown.</li>
+            <li>Choose <b>WinUSB</b> as the target driver and click <i>Replace Driver</i>.</li>
+          </ol>
+          <p>While WinUSB is installed, Silhouette Studio may not see the cutter. To undo, use Device Manager →
+            the cutter → <i>Uninstall device</i> (tick "delete driver"), then replug.</p>
+
+          <h3>macOS / ChromeOS</h3>
+          <p>Usually works with no setup. If claiming fails, quit Silhouette Studio and replug the cutter.</p>
+        </details>
+      </section>
+
+      <section class="card" id="logcard">
+        <h2>Log</h2>
+        <div class="row">
+          <button id="btn-copy-report">Copy test report</button>
+          <button id="btn-copy-log">Copy log</button>
+          <button id="btn-clear-log">Clear</button>
+        </div>
+        <pre id="log" class="mono small log"></pre>
+      </section>
+    </main>
+
+    <script type="module" src="../src/spike/main.ts"></script>
+  </body>
+</html>
