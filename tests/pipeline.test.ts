@@ -131,3 +131,12 @@ describe("findFreeSpot", () => {
     expect(findFreeSpot([{ minX: 0, minY: 0, maxX: 100, maxY: 100 }], { width: 15, height: 15 }, { width: 100, height: 100 })).toBeNull();
   });
 });
+
+import { BUILTIN_MATERIALS } from "../src/core/materials";
+describe("materials", () => {
+  it("verified presets match what was confirmed on hardware", () => {
+    const v = Object.fromEntries(BUILTIN_MATERIALS.filter((m) => m.verifiedOn).map((m) => [m.id, [m.speed, m.pressure, m.autoBladeDepth]]));
+    // Portrait 2, 2026-12-06: paper cut cleanly; adhesive vinyl kiss-cut cleanly at depth 2 (depth 1 didn't cut through).
+    expect(v).toEqual({ paper: [3, 10, 1], vinyl: [5, 9, 2] });
+  });
+});
