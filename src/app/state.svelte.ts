@@ -11,9 +11,35 @@ import { SvelteSet } from "svelte/reactivity";
 import { createDesign, worldPaths, type Design } from "../core/design";
 import { importSvg, type SvgImportOptions } from "../core/geometry/svgImport";
 import { boundsOf, type CutPath } from "../core/geometry/types";
-import { DEFAULT_SETTINGS, type CutSettings } from "../core/job";
+import { encode } from "../core/gpgl";
+import { DEFAULT_SETTINGS, jobCommands, planJob, type CutSettings } from "../core/job";
+import { parseStream, streamStats, type Segment } from "../transport/simulator";
 import { MACHINES, type MachineProfile } from "../core/machines";
+import { BUILTIN_MATERIALS, materialMatches, type Material } from "../core/materials";
+import { DEFAULT_PROCESS, processPaths, type ProcessOptions, type ProcessResult } from "../core/pipeline";
 import type { CutterSession } from "../transport/session";
+
+// ---------- persistence (localStorage; designs aren't persisted yet) ----------
+const KEYS = { settings: "swivel.settings.v1", process: "swivel.process.v1", materials: "swivel.materials.v1" } as const;
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    // Merge so new fields added in later versions get their defaults.
+    return Array.isArray(fallback) ? (parsed as T) : { ...fallback, ...parsed };
+  } catch {
+    return fallback;
+  }
+}
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* private mode or quota: settings just won't persist */
+  }
+}
 
 export interface LogEntry {
   id: number;
@@ -31,7 +57,9 @@ class AppState {
   session = $state<CutterSession | null>(null);
   /** Profile used for layout/preview when nothing is connected. */
   offlineMachine = $state<MachineProfile>(MACHINES.find((m) => m.id === "portrait2")!);
-  settings = $state<CutSettings>({ ...DEFAULT_SETTINGS });
+  settings = $state<CutSettings>(load(KEYS.settings, { ...DEFAULT_SETTINGS }));
+  process = $state<ProcessOptions>(load(KEYS.process, structuredClone(DEFAULT_PROCESS)));
+  customMaterials = $state<Material[]>(load(KEYS.materials, [] as Material[]));
 
   designs = $state.raw<Design[]>([]);
   /** Ids of paths the user has excluded from cutting. */
@@ -48,6 +76,84 @@ class AppState {
 
   /** Paths that will be cut, with `enabled` reflecting the exclusions. */
   cutPaths = $derived<WorldPath[]>(this.world.filter((p) => !this.excluded.has(p.id)));
+
+  /** True while the user is dragging; the (costly) pipeline waits until they let go. */
+  interacting = $state(false);
+  /** cutPaths as of the last time the user wasn't dragging. */
+  private pipelineInput = $state.raw<WorldPath[]>([]);
+
+  /** Cut paths after ordering, tabs, overcut and weed border: exactly what gets planned. */
+  processed = $derived<ProcessResult>(
+    processPaths(this.pipelineInput, this.process, { width: this.settings.areaWidthMm, height: this.settings.areaHeightMm }),
+  );
+
+  /**
+   * Preview plan, parsed back from the encoded bytes. In Trace mode every move
+   * is tool-up, so the preview plans as if drawing to keep travel distinguishable.
+   */
+  plan = $derived.by<{ segments: Segment[]; error: string | null; cutMm: number; travelMm: number }>(() => {
+    const paths = this.processed.paths;
+    if (!paths.length) return { segments: [], error: null, cutMm: 0, travelMm: 0 };
+    try {
+      const settings = this.settings.mode === "move-only" ? { ...this.settings, mode: "pen" as const } : this.settings;
+      const parsed = parseStream(encode(jobCommands(planJob(paths, settings, this.machine))));
+      const st = streamStats(parsed);
+      return { segments: parsed.segments, error: null, cutMm: st.cutMm, travelMm: st.travelMm };
+    } catch (e) {
+      return { segments: [], error: e instanceof Error ? e.message : String(e), cutMm: 0, travelMm: 0 };
+    }
+  });
+
+  get planError(): string | null {
+    return this.plan.error;
+  }
+
+  materials = $derived<Material[]>([...BUILTIN_MATERIALS, ...this.customMaterials]);
+  /** The preset matching the current settings, if any. */
+  activeMaterial = $derived<Material | undefined>(this.materials.find((m) => materialMatches(m, this.settings)));
+
+  constructor() {
+    $effect.root(() => {
+      $effect(() => {
+        const paths = this.cutPaths;
+        if (!this.interacting) this.pipelineInput = paths;
+      });
+      $effect(() => save(KEYS.settings, $state.snapshot(this.settings)));
+      $effect(() => save(KEYS.process, $state.snapshot(this.process)));
+      $effect(() => save(KEYS.materials, $state.snapshot(this.customMaterials)));
+    });
+  }
+
+  // ---------- materials ----------
+
+  applyMaterial(m: Material) {
+    Object.assign(this.settings, {
+      speed: m.speed,
+      pressure: m.pressure,
+      autoBladeDepth: m.autoBladeDepth,
+      passes: m.passes,
+      bladeOffsetMm: m.bladeOffsetMm,
+    });
+  }
+
+  saveMaterial(name: string) {
+    const s = this.settings;
+    const m: Material = {
+      id: `custom-${Date.now().toString(36)}`,
+      name,
+      speed: s.speed,
+      pressure: s.pressure,
+      autoBladeDepth: s.autoBladeDepth,
+      passes: s.passes,
+      bladeOffsetMm: s.bladeOffsetMm,
+    };
+    this.customMaterials = [...this.customMaterials.filter((x) => x.name !== name), m];
+    return m;
+  }
+
+  deleteMaterial(id: string) {
+    this.customMaterials = this.customMaterials.filter((m) => m.id !== id);
+  }
 
   get machine(): MachineProfile {
     return this.session?.machine ?? this.offlineMachine;

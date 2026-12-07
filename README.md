@@ -6,7 +6,7 @@ Open the page in Chrome, plug in your cutter, drop in an SVG, and cut. Swivel ta
 directly over WebUSB. It's named after the swivel blade that does the actual work.
 
 > **Status: pre-alpha.** Cutting works end to end on a Portrait 2: import an SVG, choose paths, place it, cut.
-> Material presets, path ordering, weeding and tabs are next.
+> Includes cut ordering, overcut, tabs, weed border, material presets and test cuts.
 > Not affiliated with Silhouette America or Graphtec.
 
 ## Try it
@@ -57,7 +57,10 @@ src/
     gpgl.ts             GP-GL command builders, encoding, chunking, status decoding
     job.ts              polylines + settings → command stream (the single source of truth)
     testPattern.ts      calibration / orientation pattern
-    geometry/           SVG import, ordering, tabs, weeding, overcut, transforms (mostly stubs)
+    pipeline.ts         enabled paths → weed border → order → tabs / overcut
+    materials.ts        material presets
+    design.ts           placed designs (position, scale, rotation, mirror)
+    geometry/           SVG import, path data, ordering, tabs, overcut, weeding, transforms
   transport/
     webusb.ts           WebUSB transport (printer-class bulk endpoints, background reader)
     simulator.ts        fake cutter + GP-GL parser used for previews
@@ -82,13 +85,14 @@ so what you see is exactly what gets cut.
 - [x] SVG import (units incl. Illustrator's 72 px/in, transforms, `<use>`, CSS classes, layers, curves → polylines)
 - [x] Place designs on the mat: drag, nudge, size, scale, rotate 90°, mirror, center
 - [x] Select paths to cut (click, box, by color or layer)
-- [ ] Material presets
-- [ ] Path ordering (inside-first, nearest neighbour), overcut
-- [ ] Weed border and weed lines, tabs/bridges
+- [x] Material presets (built-in starting points + your own, saved in the browser) and one-click test cuts
+- [x] Path ordering (inside-first, nearest neighbour), overcut
+- [x] Weed border, tabs/bridges
+- [ ] Weed lines
 - [ ] Text (opentype.js) and basic shapes
 - [x] HTV mirror
 - [ ] Nesting / fill the mat
-- [ ] Undo/redo, saved projects, offline PWA
+- [ ] Undo/redo, saved projects (settings already persist), offline PWA
 - [ ] Cameo 3/4/5 and Portrait 3/4 command families
 - [ ] Web Bluetooth, print & cut (registration marks)
 

@@ -1,10 +1,8 @@
 <script lang="ts">
-  import { app, type WorldPath } from "../state.svelte";
+  import { app } from "../state.svelte";
   import { placedSize } from "../../core/design";
-  import { encode } from "../../core/gpgl";
-  import { boundsOf } from "../../core/geometry/types";
-  import { jobCommands, planJob } from "../../core/job";
-  import { parseStream } from "../../transport/simulator";
+  import { boundsOf, type Polyline } from "../../core/geometry/types";
+  import { sourceId, WEED_BORDER_ID } from "../../core/pipeline";
 
   let svgEl: SVGSVGElement | undefined = $state();
   let showToolpath = $state(false);
@@ -33,21 +31,27 @@
   });
   const zoomPct = $derived(Math.round(((app.settings.areaWidthMm + 2 * MARGIN) / view.w) * 100));
 
-  // ---------- preview & errors (always planned, so errors show even with the overlay off) ----------
-  const plan = $derived.by(() => {
-    if (!app.cutPaths.length) return { segments: [], error: null as string | null };
-    try {
-      // In Trace mode every move is tool-up; preview as if drawing so travel stands out.
-      const settings = app.settings.mode === "move-only" ? { ...app.settings, mode: "pen" as const } : app.settings;
-      const job = planJob(app.cutPaths, settings, app.machine);
-      return { segments: parseStream(encode(jobCommands(job))).segments, error: null };
-    } catch (e) {
-      return { segments: [], error: e instanceof Error ? e.message : String(e) };
+  // ---------- preview (planned in app state from the processed paths) ----------
+  const plan = $derived(app.plan);
+  const weedBorder = $derived(app.processed.paths.find((p) => p.id === WEED_BORDER_ID));
+  /** Start point of each source path, in cut order (tab pieces collapse into their path). */
+  const starts = $derived.by(() => {
+    const seen = new Set<string>();
+    const out: { n: number; x: number; y: number }[] = [];
+    for (const p of app.processed.paths) {
+      const id = sourceId(p.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ n: out.length + 1, ...p.points[0]! });
+      if (out.length >= 300) break;
     }
+    return out;
   });
+  /** Marker size that stays readable at any zoom: ~1.4% of the visible width. */
+  const markR = $derived(view.w * 0.007);
 
   // ---------- rendering helpers ----------
-  const pointsAttr = (p: WorldPath) => p.points.map((q) => `${q.x.toFixed(3)},${q.y.toFixed(3)}`).join(" ");
+  const pointsAttr = (p: Polyline) => p.points.map((q) => `${q.x.toFixed(3)},${q.y.toFixed(3)}`).join(" ");
 
   /** Near-black strokes are invisible on the dark mat, so lighten them for display only. */
   function displayColor(c = "#000000") {
@@ -107,6 +111,7 @@
       case "pending":
         if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 3) {
           app.activeDesignId = drag.designId;
+          app.interacting = true;
           drag = { kind: "move", designId: drag.designId, start: drag.start, inv: drag.inv, origin: drag.origin };
         }
         break;
@@ -150,6 +155,7 @@
       }
     }
     drag = null;
+    app.interacting = false;
   }
 
   function onWheel(e: WheelEvent) {
@@ -202,7 +208,10 @@
     onpointerdown={onPointerDown}
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
-    onpointercancel={() => (drag = null)}
+    onpointercancel={() => {
+      drag = null;
+      app.interacting = false;
+    }}
     onwheel={onWheel}
     role="application"
     aria-label="Cutting mat"
@@ -227,10 +236,20 @@
       {/if}
     {/each}
 
+    {#if weedBorder}
+      <polyline class="weed" points={pointsAttr(weedBorder)} />
+    {/if}
+
     {#if showToolpath}
-      {#each plan.segments as s, i (i)}
-        {#if !s.down}<line class="travel" x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} />{/if}
-      {/each}
+      <g class="toolpath">
+        {#each plan.segments as s, i (i)}
+          <line class={s.down ? "tp-cut" : "travel"} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} />
+        {/each}
+        {#each starts as st (st.n)}
+          <circle class="start" cx={st.x} cy={st.y} r={markR} />
+          <text class="order" x={st.x} y={st.y} font-size={markR * 1.25}>{st.n}</text>
+        {/each}
+      </g>
     {/if}
 
     {#if box}
@@ -241,7 +260,8 @@
   <div class="controls">
     <button onclick={fit} title="Fit the mat in view">Fit</button>
     <span class="zoom">{zoomPct}%</span>
-    <label title="Show travel moves between cuts"><input type="checkbox" bind:checked={showToolpath} /> Toolpath</label>
+    <label title="Show the processed cut (with tabs and overcut), travel moves and cut order"><input type="checkbox" bind:checked={showToolpath} /> Toolpath</label>
+    {#if plan.cutMm}<span class="zoom">{(plan.cutMm / 1000).toFixed(2)} m cut · {(plan.travelMm / 1000).toFixed(2)} m travel</span>{/if}
   </div>
 
   {#if !app.designs.length}
@@ -253,6 +273,7 @@
   {/if}
 
   {#if plan.error}<div class="error">{plan.error}</div>{/if}
+  {#if app.processed.warnings.length}<div class="pwarn">{app.processed.warnings.join(" ")}</div>{/if}
 
   <div class="hint">
     Click a path to include/exclude it · Drag a design to move it (arrow keys nudge) · Drag on empty space to choose what to cut
@@ -273,6 +294,10 @@
   .path.off { stroke: var(--travel); stroke-dasharray: 3 3; opacity: 0.7; }
   .hit { fill: none; stroke: transparent; stroke-width: 10; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
   .hit:hover { stroke: color-mix(in srgb, var(--accent) 25%, transparent); }
+  .weed { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 8 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+  .tp-cut { stroke: #fff; stroke-width: 0.8; vector-effect: non-scaling-stroke; opacity: 0.9; pointer-events: none; }
+  .start { fill: var(--warn); pointer-events: none; }
+  .order { fill: #111; font-family: var(--font); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .travel { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; opacity: 0.8; pointer-events: none; }
   .active-box { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
   .box { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -297,6 +322,7 @@
     position: absolute; left: 12px; right: 12px; bottom: 44px; color: var(--err); max-height: 30%; overflow: auto;
     background: var(--panel); border: 1px solid var(--err); border-radius: 8px; padding: 8px 12px; white-space: pre-wrap; font-size: 12px;
   }
+  .pwarn { position: absolute; left: 12px; top: 52px; font-size: 12px; color: var(--warn); background: var(--panel); border: 1px solid var(--warn); border-radius: 8px; padding: 4px 10px; }
   .hint { position: absolute; left: 12px; right: 12px; bottom: 10px; font-size: 11px; color: var(--muted); text-align: center; pointer-events: none; }
   kbd { font-family: var(--mono); font-size: 10px; border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 </style>

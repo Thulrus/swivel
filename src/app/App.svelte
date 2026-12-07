@@ -6,6 +6,7 @@
   import StatusBar from "./components/StatusBar.svelte";
   import DesignsPanel from "./components/DesignsPanel.svelte";
   import PathsPanel from "./components/PathsPanel.svelte";
+  import CutOptionsPanel from "./components/CutOptionsPanel.svelte";
   import Toasts from "./components/Toasts.svelte";
   import { app } from "./state.svelte";
 
@@ -43,6 +44,7 @@
   <aside class="side">
     <DesignsPanel />
     <PathsPanel />
+    <CutOptionsPanel />
     <SettingsPanel />
   </aside>
   <StatusBar />
@@ -79,6 +81,6 @@
   .link { font-size: 13px; }
   main { grid-area: main; overflow: hidden; position: relative; }
   main.drag-over { outline: 2px dashed var(--accent); outline-offset: -8px; }
-  aside { grid-area: aside; background: var(--panel); border-left: 1px solid var(--line); overflow: auto; }
+  aside { grid-area: aside; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; }
   :global(#app) { height: 100vh; }
 </style>
