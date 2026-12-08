@@ -1,7 +1,7 @@
 /**
  * The geometry pipeline between "paths the user chose" and the job planner:
  *
- *   enabled paths → (+ weed border) → order → tabs | overcut → planJob
+ *   enabled paths → (+ weed border, weed lines) → order → tabs | overcut → planJob
  *
  * Kept pure and separate from planJob so the preview, the cut and the tests
  * all see exactly the same processed geometry.
@@ -11,7 +11,8 @@ import { addOvercut } from "./geometry/overcut";
 import { containment, orderPaths } from "./geometry/ordering";
 import { addTabs } from "./geometry/tabs";
 import type { CutPath } from "./geometry/types";
-import { weedBorder } from "./geometry/weeding";
+import { bboxOf } from "./geometry/polygon";
+import { WEED_PIECE_MM, weedBorder, weedLines, type WeedPieceSize } from "./geometry/weeding";
 
 export interface ProcessOptions {
   /** "optimized": inside-first + short travel. "document": as listed in the file. */
@@ -20,6 +21,12 @@ export interface ProcessOptions {
   overcutMm: number;
   tabs: { enabled: boolean; widthMm: number; spacingMm: number; scope: "outer" | "all" };
   weedBorder: { enabled: boolean; marginMm: number };
+  /**
+   * Split weeding into smaller pieces with straight cuts. "background" splits the
+   * waste around the design (and turns the weed border on); "design" splits the
+   * design shapes instead, for when those are what gets peeled away.
+   */
+  weedLines: { enabled: boolean; size: WeedPieceSize; target: "background" | "design" };
 }
 
 export const DEFAULT_PROCESS: ProcessOptions = {
@@ -27,9 +34,19 @@ export const DEFAULT_PROCESS: ProcessOptions = {
   overcutMm: 0.5,
   tabs: { enabled: false, widthMm: 1, spacingMm: 60, scope: "outer" },
   weedBorder: { enabled: false, marginMm: 3 },
+  weedLines: { enabled: false, size: "medium", target: "background" },
 };
 
 export const WEED_BORDER_ID = "weed-border";
+/** Weed line pieces are "weed-lines~N", so they collapse into one entry via sourceId. */
+export const WEED_LINES_ID = "weed-lines";
+const WEED_COLOR = "#7c9cff";
+
+/** True for the cuts the pipeline adds for weeding (border and lines), not the user's own paths. */
+export function isWeedPath(id: string): boolean {
+  const s = sourceId(id);
+  return s === WEED_BORDER_ID || s === WEED_LINES_ID;
+}
 
 export interface ProcessResult {
   paths: CutPath[];
@@ -54,7 +71,10 @@ export function processPaths(
     });
   }
 
-  if (o.weedBorder.enabled) {
+  const lines = o.weedLines ?? DEFAULT_PROCESS.weedLines;
+  const splitBackground = lines.enabled && lines.target === "background";
+  let frame: CutPath | null = null;
+  if (o.weedBorder.enabled || splitBackground) {
     const border = weedBorder(list, o.weedBorder.marginMm, area);
     if (border) {
       if (area) {
@@ -63,10 +83,21 @@ export function processPaths(
           warnings.push("Weed border was clipped to the edge of the cutting area.");
         }
       }
-      // Added last: it surrounds everything, so it must be cut last in either order mode.
-      list.push({ ...border, id: WEED_BORDER_ID, color: "#7c9cff", enabled: true });
+      frame = { ...border, id: WEED_BORDER_ID, color: WEED_COLOR, enabled: true };
     }
   }
+
+  if (lines.enabled) {
+    const cuts = weedLines(list, {
+      spacingMm: WEED_PIECE_MM[lines.size] ?? WEED_PIECE_MM.medium,
+      target: lines.target,
+      frame: frame ? bboxOf(frame.points) : null,
+    });
+    cuts.forEach((c, i) => list.push({ ...c, id: `${WEED_LINES_ID}~${i}`, color: WEED_COLOR, enabled: true }));
+  }
+
+  // Added last: it surrounds everything, so it must be cut last in either order mode.
+  if (frame) list.push(frame);
 
   const ordered = o.order === "optimized" ? orderPaths(list) : list;
 

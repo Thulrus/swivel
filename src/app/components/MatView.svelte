@@ -2,7 +2,7 @@
   import { app } from "../state.svelte";
   import { placedSize } from "../../core/design";
   import { boundsOf, type Polyline } from "../../core/geometry/types";
-  import { sourceId, WEED_BORDER_ID } from "../../core/pipeline";
+  import { isWeedPath, sourceId } from "../../core/pipeline";
 
   let svgEl: SVGSVGElement | undefined = $state();
   let showToolpath = $state(false);
@@ -33,7 +33,7 @@
 
   // ---------- preview (planned in app state from the processed paths) ----------
   const plan = $derived(app.plan);
-  const weedBorder = $derived(app.processed.paths.find((p) => p.id === WEED_BORDER_ID));
+  const weedCuts = $derived(app.processed.paths.filter((p) => isWeedPath(p.id)));
   /** Start point of each source path, in cut order (tab pieces collapse into their path). */
   const starts = $derived.by(() => {
     const seen = new Set<string>();
@@ -236,9 +236,9 @@
       {/if}
     {/each}
 
-    {#if weedBorder}
-      <polyline class="weed" points={pointsAttr(weedBorder)} />
-    {/if}
+    {#each weedCuts as w (w.id)}
+      <polyline class="weed" points={pointsAttr(w)} />
+    {/each}
 
     {#if showToolpath}
       <g class="toolpath">
